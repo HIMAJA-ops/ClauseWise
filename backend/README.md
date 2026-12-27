@@ -1,191 +1,272 @@
-# AI Contract & Agreement Explainer – Backend (Member 2)
+# ClauseWise – Backend
 
-FastAPI backend providing authentication, MongoDB Atlas persistence, AES-256-GCM encrypted GridFS file storage, document management APIs, Member 3 AI/RAG integration interfaces, in-memory report generation, and automatic 24-hour deletion with retry and audit logging.
+## Overview
 
----
+The ClauseWise backend is built using **Python and FastAPI**. It provides REST APIs for user authentication, contract document upload, document processing, AI-powered contract analysis, document comparison, and report generation.
 
-## Tech Stack
+The backend integrates MongoDB Atlas for data storage and Groq API for AI-powered responses. It also supports document retrieval using embeddings and FAISS where implemented.
 
-- **Python 3.11+** / **FastAPI** / **Uvicorn**
-- **MongoDB Atlas** (`pymongo[srv]`) + **GridFS** (`contract_files` bucket)
-- **Argon2id** password hashing (`argon2-cffi`)
-- **JWT** access tokens with unique `jti` + MongoDB revocation list (`PyJWT`)
-- **AES-256-GCM** encryption at rest with `document_id` AAD binding (`cryptography`)
-- **APScheduler** hourly retention cleanup with MongoDB distributed lease lock
-- **SlowAPI** rate limiting + strict CORS + security response headers
-- **ReportLab** in-memory PDF report generation (no permanent disk writes)
-- **PyTest** + `mongomock` automated test suite
+## Technology Stack
 
----
+| Component | Technology |
+|---|---|
+| Programming Language | Python |
+| Backend Framework | FastAPI |
+| Database | MongoDB Atlas |
+| AI Integration | Groq API |
+| NLP | Natural Language Processing |
+| Document Processing | PDF and DOCX processing |
+| OCR | Tesseract OCR / Pytesseract |
+| RAG | Retrieval-Augmented Generation |
+| Vector Search | FAISS |
+| Embeddings | Sentence Transformers |
+| Authentication | JWT |
+| API Documentation | Swagger UI / ReDoc |
 
-## Folder Structure
+## Backend Features
+
+### 1. User Authentication
+- User registration and login.
+- JWT-based authentication.
+- Protected API access.
+- User-specific application operations.
+
+### 2. Document Upload and Processing
+- Upload PDF and DOCX documents.
+- Extract text from supported documents.
+- Support scanned documents through OCR where configured.
+- Process uploaded documents for further analysis.
+
+### 3. AI-Powered Contract Analysis
+- Generate simplified contract summaries.
+- Explain complex legal terminology.
+- Identify parties and contractual obligations.
+- Extract payment conditions, penalties, and important dates.
+- Identify termination and renewal conditions.
+
+### 4. Risk and Clause Analysis
+- Identify potentially unclear contractual provisions.
+- Highlight important conditions.
+- Identify missing or commonly expected clauses where supported.
+
+### 5. Retrieval-Augmented Generation (RAG)
+- Process document content for retrieval.
+- Generate embeddings using the configured embedding model.
+- Retrieve relevant document content using FAISS.
+- Use retrieved context to generate document-based AI responses through Groq.
+
+### 6. Document Comparison
+- Compare uploaded agreement versions.
+- Identify added, deleted, and modified content.
+- Present differences for user review.
+
+### 7. AI Chat Assistant
+- Accept questions about uploaded contracts.
+- Retrieve relevant document information.
+- Generate context-aware answers.
+
+### 8. Report Generation
+- Organize contract summaries and extracted information.
+- Generate downloadable reports where supported.
+
+## Project Structure
 
 ```text
 backend/
+│
 ├── app/
-│   ├── main.py                  # FastAPI app, CORS, security headers, health checks
-│   ├── config.py                # Pydantic settings & key validation
-│   ├── database/
-│   │   ├── mongodb.py           # MongoDB Atlas connection manager
-│   │   └── collections.py       # Collection names & index creation
+│   ├── main.py
 │   ├── auth/
-│   │   ├── routes.py            # /api/auth/register, /login, /logout, /me
-│   │   ├── service.py           # Argon2id hashing, JWT creation/revocation
-│   │   └── dependencies.py      # Bearer/cookie JWT verification
 │   ├── documents/
-│   │   ├── routes.py            # Upload, list, get, download, delete APIs
-│   │   ├── upload.py            # Validate -> encrypt -> GridFS -> metadata
-│   │   ├── storage.py           # GridFSBucket wrapper
-│   │   └── encryption.py        # AES-256-GCM helpers for binaries & text
-│   ├── security/
-│   │   ├── permissions.py       # Strict user-level ownership checks
-│   │   ├── validation.py        # Size, MIME, extension & magic-byte checks
-│   │   └── limiter.py           # Shared SlowAPI limiter
-│   ├── retention/
-│   │   └── cleanup.py           # 24-hour deletion pipeline, retries & APScheduler
-│   ├── ai_integration/
-│   │   ├── service.py           # AIProviderInterface adapter for Member 3
-│   │   └── routes.py            # /analysis, /chat, /compare APIs
-│   ├── reports/
-│   │   └── routes.py            # /api/reports/{id}?format=pdf|txt|json
-│   ├── models/
-│   │   └── document_models.py   # MongoDB record builders & serializers
-│   ├── schemas/                 # Pydantic request/response models
-│   └── tests/                   # PyTest unit & integration tests
+│   ├── ai/
+│   │   ├── rag/
+│   │   ├── analysis/
+│   │   └── extraction/
+│   └── ...
+│
 ├── requirements.txt
 ├── .env.example
-└── README.md
+├── README.md
+└── ...
 ```
 
----
+*The directory structure is representative. Refer to the actual source repository for the complete implementation.*
 
-## Local Setup
+## Prerequisites
 
-1. Create and activate a virtual environment:
+Install the following before running the backend:
 
-   ```bash
-   cd backend
-   python -m venv .venv
-   # Windows PowerShell:
-   .\.venv\Scripts\Activate.ps1
-   # Linux/macOS:
-   source .venv/bin/activate
-   ```
+- Python 3.10 or later, subject to dependency compatibility.
+- pip.
+- MongoDB Atlas account.
+- Groq API key.
+- Git.
 
-2. Install dependencies:
+## Installation and Setup
 
-   ```bash
-   pip install -r requirements.txt
-   ```
-
-3. Copy `.env.example` to `.env` (never commit `.env`):
-
-   ```bash
-   cp .env.example .env
-   ```
-
-4. Generate strong secrets and paste them into `.env`:
-
-   ```bash
-   # JWT_SECRET
-   python -c "import secrets; print(secrets.token_urlsafe(48))"
-
-   # ENCRYPTION_KEY (32 bytes base64 for AES-256-GCM)
-   python -c "import secrets, base64; print(base64.b64encode(secrets.token_bytes(32)).decode())"
-   ```
-
-5. Run the API server locally:
-
-   ```bash
-   uvicorn app.main:app --reload --host 0.0.0.0 --port 8000
-   ```
-
-   Open interactive docs at `http://localhost:8000/docs`.
-
----
-
-## Connecting Member 1 (React + Vite Frontend)
-
-In `frontend/.env`, set:
-
-```env
-VITE_API_BASE_URL=http://localhost:8000/api
-VITE_USE_MOCK_API=false
-```
-
-And in `backend/.env`, set:
-
-```env
-FRONTEND_URL=http://localhost:5173
-```
-
-Multiple origins are supported as a comma-separated list (e.g., `http://localhost:5173,https://your-frontend.onrender.com`).
-
----
-
-## Connecting Member 3 (AI, NLP, RAG & ChromaDB)
-
-Member 3's module implements `AIProviderInterface` from `app/ai_integration/service.py`:
-
-- `extract_text(document_id, file_bytes, mime_type, filename, ocr_enabled)`
-- `analyze_contract(document_id, text, filename, language)`
-- `chat_with_contract(document_id, question, language, analysis, history)`
-- `compare_contracts(file1_bytes, file1_name, file1_mime, file2_bytes, file2_name, file2_mime)`
-- `delete_vector_embeddings(document_id)` -> deletes ChromaDB chunks & embeddings
-- `delete_third_party_files(document_id, external_file_refs)` -> deletes external provider files
-
-Wire it up via environment variable:
-
-```env
-AI_PROVIDER_CLASS=path.to.member3_module:Member3AIProvider
-```
-
-Or programmatically during startup via `set_ai_provider(instance)`.
-
-### Persistent ChromaDB Coordination
-
-Do **not** store ChromaDB files on Render's ephemeral local filesystem. Coordinate with Member 3 to use either:
-- Chroma Cloud / managed vector database, or
-- A dedicated Render service with a mounted Persistent Disk running Chroma server (`HttpClient`).
-
----
-
-## Running Tests
+### 1. Clone the Repository
 
 ```bash
-cd backend
-pytest -v
+git clone https://github.com/HIMAJA-ops/ClauseWise.git
 ```
 
-Tests run against `mongomock` and an in-memory GridFS double — they never touch production contracts or MongoDB Atlas.
+Navigate to the backend directory:
+
+```bash
+cd ClauseWise/backend
+```
+
+### 2. Create a Virtual Environment
+
+```bash
+python -m venv venv
+```
+
+### 3. Activate the Virtual Environment
+
+**Windows:**
+
+```bash
+.\venv\Scripts\Activate
+```
+
+**Linux / macOS:**
+
+```bash
+source venv/bin/activate
+```
+
+### 4. Upgrade pip
+
+```bash
+python -m pip install --upgrade pip
+```
+
+### 5. Install Dependencies
+
+```bash
+pip install -r requirements.txt
+```
+
+## Environment Configuration
+
+Create a `.env` file inside the backend directory.
+
+```env
+APP_ENV=development
+
+MONGODB_URI=your_mongodb_connection_string
+DATABASE_NAME=contract_explainer
+
+JWT_SECRET=your_jwt_secret
+JWT_ALGORITHM=HS256
+
+ENCRYPTION_KEY=your_encryption_key
+
+GROQ_API_KEY=your_groq_api_key
+
+FRONTEND_URL=http://localhost:5173
+COOKIE_SECURE=false
+```
+
+Replace the placeholder values with your actual configuration.
+
+**Important:**
+- Never commit the actual `.env` file.
+- Keep API keys and database credentials private.
+- Use secure production values when deploying.
+- Add any additional environment variables required by the backend configuration.
+
+## Running the Backend
+
+From the backend directory, activate the virtual environment and execute:
+
+```bash
+uvicorn app.main:app --reload --host 0.0.0.0 --port 8000
+```
+
+The backend will be available at:
+
+```text
+http://localhost:8000
+```
+
+## API Documentation
+
+FastAPI automatically provides interactive API documentation.
+
+**Swagger UI:**
+
+```text
+http://localhost:8000/docs
+```
+
+**ReDoc:**
+
+```text
+http://localhost:8000/redoc
+```
+
+Use these interfaces to explore and test the API endpoints implemented in the application.
+
+## Database Configuration
+
+ClauseWise uses MongoDB Atlas for storing application data.
+
+To configure the database:
+
+1. Create a MongoDB Atlas cluster.
+2. Create a database user.
+3. Configure network access.
+4. Copy the MongoDB connection string.
+5. Add the connection string to `MONGODB_URI` in the backend `.env` file.
+6. Set the database name using `DATABASE_NAME`.
+
+## AI Configuration
+
+The backend uses Groq API for AI-powered contract explanations and responses.
+
+Configure the API key:
+
+```env
+GROQ_API_KEY=your_groq_api_key
+```
+
+Document retrieval and embeddings should use the models and configuration defined in the backend implementation.
+
+## Deployment
+
+The backend can be deployed separately from the frontend.
+
+### Render Deployment
+
+Recommended configuration:
+
+| Setting | Value |
+|---|---|
+| Service Type | Web Service |
+| Root Directory | `backend` |
+| Build Command | `pip install -r requirements.txt` |
+| Start Command | `uvicorn app.main:app --host 0.0.0.0 --port $PORT` |
+
+Add the required environment variables in the Render dashboard.
+
+Configure the deployed frontend URL in the backend CORS settings.
+
+## Security Considerations
+
+- Keep API keys and database credentials in environment variables.
+- Use JWT authentication for protected resources.
+- Validate uploaded documents.
+- Restrict access to user-specific information.
+- Avoid logging sensitive document contents or credentials.
+- Configure CORS for trusted frontend origins.
+- Use HTTPS in production.
+
+## Disclaimer
+
+ClauseWise provides AI-generated explanations to help users understand legal agreements. The generated information is for informational purposes and does not replace professional legal advice.
 
 ---
 
-## Render Deployment
-
-1. Create a **Web Service** on Render pointing to the `backend` root directory.
-2. **Build Command**: `pip install -r requirements.txt`
-3. **Start Command**:
-   ```bash
-   uvicorn app.main:app --host 0.0.0.0 --port $PORT
-   ```
-4. **Health Check Path**: `/api/health`
-5. Set environment variables in the Render dashboard (`APP_ENV=production`, `MONGODB_URI`, `DATABASE_NAME`, `JWT_SECRET`, `ENCRYPTION_KEY`, `FRONTEND_URL`, `GROQ_API_KEY`, `COOKIE_SECURE=true`, `ENABLE_SCHEDULER=true`).
-6. **Prevent duplicate cleanup jobs**: Run Uvicorn with a single worker (`--workers 1`, the default) OR run the scheduler in one dedicated background worker (`ENABLE_SCHEDULER=false` on web replicas). In addition, `cleanup.py` acquires an atomic MongoDB lease lock in `scheduler_locks`.
-7. **No permanent disk writes**: Original contracts are AES-256-GCM encrypted in MongoDB GridFS, extracted text is encrypted in MongoDB, and PDF/TXT reports are streamed from memory.
-
----
-
-## Retention, Backups & Third-Party Disclosure
-
-- **Application-controlled retention**: Documents expire **24 hours** after upload (`RETENTION_HOURS=24`). APScheduler runs every hour to delete:
-  1. Original encrypted binary from GridFS
-  2. Encrypted extracted text from `extracted_text`
-  3. Analysis from `contract_analysis`
-  4. Chat history from `chat_history`
-  5. ChromaDB vectors/chunks via Member 3's hook
-  6. Third-party AI file refs via Member 3's hook
-  7. Document metadata from `documents` (retained minimally as `deletion_pending` only while retries are active)
-- **Audit logs**: `deletion_logs` stores `document_id`, timestamps, step outcomes, and retry counts — **never** contract text — and is excluded from cleanup.
-- **Database backups**: Managed database providers (e.g., MongoDB Atlas snapshots) follow their own separate backup retention schedule outside the application's 24-hour purge.
-- **Third-party AI providers**: Any contract text or files sent to external LLM APIs (e.g., Groq) are governed by that provider's separate retention and privacy policy.
+**ClauseWise – Backend Services**
